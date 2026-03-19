@@ -6,6 +6,8 @@ A Rust application that processes streaming revenue report CSV files and generat
 
 The application analyzes streaming data and generates a PDF report containing:
 
+**Note:** Revenue amounts are displayed with precision to 1/10th of a cent ($0.001) to minimize rounding discrepancies between different aggregation categories.
+
 ### Top 3 Rankings
 - **By Streams:**
   - Top 3 Songs
