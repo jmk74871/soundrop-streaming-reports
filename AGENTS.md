@@ -21,7 +21,6 @@ soundrop-streaming-reports/
 │   └── pdf_report.rs       # PDF generation using printpdf
 ├── tests/
 │   └── integration_tests.rs # Integration tests
-├── example-data/           # Sample CSV files for testing
 ├── Cargo.toml              # Project dependencies and metadata
 └── README.md               # User-facing documentation
 ```
@@ -111,14 +110,14 @@ soundrop-streaming-reports/
 1. Update `StreamingRecord` struct in `models.rs`
 2. CSV column mapping is handled automatically by serde
 3. Handle missing/optional fields with `Option<T>`
-4. Test with actual Soundrop CSV files from `example-data/`
+4. Test with actual Soundrop CSV files
 
 ### Changing PDF Layout
 
 1. All PDF generation logic is in `pdf_report.rs`
 2. Uses `printpdf` crate - refer to its docs for API
 3. Coordinates are in mm from bottom-left corner
-4. Test with `cargo run -- example-data/[file].csv test_report.pdf`
+4. Test with `cargo run -- input.csv test_report.pdf`
 
 ### Performance Optimization
 
@@ -134,7 +133,7 @@ soundrop-streaming-reports/
 - **Unit Tests:** Test individual functions in each module
 - **Integration Tests:** Test full pipeline (parse → analyze → report)
 - **Edge Cases:** Empty data, malformed CSV, zero values, single records
-- **Real Data:** Use example CSV files for realistic testing
+- **Real Data:** Test with actual Soundrop CSV files for realistic testing
 
 ### Running Tests
 
@@ -186,7 +185,7 @@ let file = File::open(path)?;
 2. Run `cargo clippy` to check for issues
 3. Run `cargo test` to verify tests pass
 4. Update README.md if user-facing behavior changed
-5. Test with example data files if modifying parsing/analytics
+5. Test with actual CSV files if modifying parsing/analytics
 
 ### Adding New Features
 1. Consider where the feature belongs architecturally
@@ -204,8 +203,8 @@ cargo build
 # Release build (optimized)
 cargo build --release
 
-# Run with example data
-cargo run -- "example-data/81078_2026-01_Soundrop_2026 Jan.csv" report.pdf
+# Run with CSV file
+cargo run -- input.csv report.pdf
 
 # Format code
 cargo fmt

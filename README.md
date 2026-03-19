@@ -47,13 +47,13 @@ cargo run -- <input_csv_file> <output_pdf_file>
 ### Example
 
 ```bash
-cargo run -- "example-data/81078_2026-01_Soundrop_2026 Jan.csv" report.pdf
+cargo run -- input.csv report.pdf
 ```
 
 Or using the compiled binary:
 
 ```bash
-./target/release/soundrop-streaming-reports "example-data/81078_2026-01_Soundrop_2026 Jan.csv" report.pdf
+./target/release/soundrop-streaming-reports input.csv report.pdf
 ```
 
 ## CSV Format
@@ -96,11 +96,6 @@ src/
 
 tests/
 └── integration_tests.rs    # Integration tests
-
-example-data/
-├── 81078_2026-01_Soundrop_2026 Jan.csv
-├── 81078_2026-02_Soundrop_2026 Feb.csv
-└── 81078_2026-03_Soundrop_2026 Mar.csv
 ```
 
 ## Dependencies
