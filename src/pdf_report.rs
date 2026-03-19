@@ -35,6 +35,11 @@ impl PdfReportGenerator {
 
         // Title
         current_layer.use_text("Streaming Revenue Report", FONT_SIZE_TITLE, Mm(MARGIN), Mm(y_position), &font_bold);
+        y_position -= 10.0;
+
+        // Disclaimer about rounding
+        let disclaimer = "Note: Due to rounding in individual entries, totals by different categories may show minor differences.";
+        current_layer.use_text(disclaimer, FONT_SIZE_BODY - 1.0, Mm(MARGIN), Mm(y_position), &font);
         y_position -= 15.0;
 
         // Balance Summary Section
@@ -44,15 +49,15 @@ impl PdfReportGenerator {
         let total_revenue = self.analytics.total_revenue();
         let closing_balance = self.analytics.closing_balance();
 
-        let opening_text = format!("Opening Balance: ${:.2}", opening_balance);
+        let opening_text = format!("Opening Balance: ${:.3}", opening_balance);
         current_layer.use_text(&opening_text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y_position), &font);
         y_position -= 5.0;
 
-        let revenue_text = format!("Total Revenue This Period: ${:.2}", total_revenue);
+        let revenue_text = format!("Total Revenue This Period: ${:.3}", total_revenue);
         current_layer.use_text(&revenue_text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y_position), &font_bold);
         y_position -= 5.0;
 
-        let closing_text = format!("Closing Balance: ${:.2}", closing_balance);
+        let closing_text = format!("Closing Balance: ${:.3}", closing_balance);
         current_layer.use_text(&closing_text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y_position), &font);
         y_position -= 15.0;
 
@@ -287,7 +292,7 @@ impl PdfReportGenerator {
         for (idx, item) in items.iter().enumerate() {
             let name = format!("{}. {}", idx + 1, key_extractor(&item.key));
             let streams = format!("{} streams", item.streams);
-            let revenue = format!("${:.2}", item.revenue);
+            let revenue = format!("${:.3}", item.revenue);
 
             layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
             layer.use_text(&streams, FONT_SIZE_BODY, Mm(STREAMS_COLUMN_X), Mm(y), font);
@@ -317,7 +322,7 @@ impl PdfReportGenerator {
         for (key, metrics) in items.iter() {
             let name = format!("{}", key_extractor(key));
             let streams = format!("{} streams", metrics.total_streams);
-            let revenue = format!("${:.2}", metrics.total_revenue);
+            let revenue = format!("${:.3}", metrics.total_revenue);
 
             layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
             layer.use_text(&streams, FONT_SIZE_BODY, Mm(STREAMS_COLUMN_X), Mm(y), font);
@@ -346,7 +351,7 @@ impl PdfReportGenerator {
         for (key, metrics) in items.iter() {
             let name = format!("{}", key_extractor(key));
             let streams = format!("{} streams", metrics.total_streams);
-            let revenue = format!("${:.2}", metrics.total_revenue);
+            let revenue = format!("${:.3}", metrics.total_revenue);
 
             layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 15.0), Mm(y), font);
             layer.use_text(&streams, FONT_SIZE_BODY, Mm(STREAMS_COLUMN_X + 5.0), Mm(y), font);
