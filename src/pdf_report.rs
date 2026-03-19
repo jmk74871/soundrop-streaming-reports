@@ -286,7 +286,7 @@ impl PdfReportGenerator {
     {
         for (idx, item) in items.iter().enumerate() {
             let name = format!("{}. {}", idx + 1, key_extractor(&item.key));
-            let streams = format!("{}", item.streams);
+            let streams = format!("{} streams", item.streams);
             let revenue = format!("${:.2}", item.revenue);
 
             layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
@@ -316,7 +316,7 @@ impl PdfReportGenerator {
 
         for (key, metrics) in items.iter() {
             let name = format!("{}", key_extractor(key));
-            let streams = format!("{}", metrics.total_streams);
+            let streams = format!("{} streams", metrics.total_streams);
             let revenue = format!("${:.2}", metrics.total_revenue);
 
             layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
@@ -345,7 +345,7 @@ impl PdfReportGenerator {
 
         for (key, metrics) in items.iter() {
             let name = format!("{}", key_extractor(key));
-            let streams = format!("{}", metrics.total_streams);
+            let streams = format!("{} streams", metrics.total_streams);
             let revenue = format!("${:.2}", metrics.total_revenue);
 
             layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 15.0), Mm(y), font);
