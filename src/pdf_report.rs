@@ -13,6 +13,8 @@ const FONT_SIZE_BODY: f32 = 10.0;
 const MARGIN: f32 = 50.0;
 const MIN_Y_POSITION: f32 = 40.0;
 const PAGE_START_Y: f32 = 270.0;
+const STREAMS_COLUMN_X: f32 = 140.0;  // X position for streams column
+const REVENUE_COLUMN_X: f32 = 170.0;   // X position for revenue column
 
 pub struct PdfReportGenerator {
     analytics: Analytics,
@@ -283,14 +285,13 @@ impl PdfReportGenerator {
         F: Fn(&K) -> &str,
     {
         for (idx, item) in items.iter().enumerate() {
-            let text = format!(
-                "{}. {} - {} streams, ${:.2}",
-                idx + 1,
-                key_extractor(&item.key),
-                item.streams,
-                item.revenue
-            );
-            layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
+            let name = format!("{}. {}", idx + 1, key_extractor(&item.key));
+            let streams = format!("{}", item.streams);
+            let revenue = format!("${:.2}", item.revenue);
+
+            layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
+            layer.use_text(&streams, FONT_SIZE_BODY, Mm(STREAMS_COLUMN_X), Mm(y), font);
+            layer.use_text(&revenue, FONT_SIZE_BODY, Mm(REVENUE_COLUMN_X), Mm(y), font);
             y -= 5.0;
         }
         Ok(y)
@@ -314,13 +315,13 @@ impl PdfReportGenerator {
         items.sort_by(|a, b| b.1.total_revenue.cmp(&a.1.total_revenue));
 
         for (key, metrics) in items.iter() {
-            let text = format!(
-                "{}: {} streams, ${:.2}",
-                key_extractor(key),
-                metrics.total_streams,
-                metrics.total_revenue
-            );
-            layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
+            let name = format!("{}", key_extractor(key));
+            let streams = format!("{}", metrics.total_streams);
+            let revenue = format!("${:.2}", metrics.total_revenue);
+
+            layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
+            layer.use_text(&streams, FONT_SIZE_BODY, Mm(STREAMS_COLUMN_X), Mm(y), font);
+            layer.use_text(&revenue, FONT_SIZE_BODY, Mm(REVENUE_COLUMN_X), Mm(y), font);
             y -= 4.0;
         }
         Ok(y)
@@ -343,8 +344,13 @@ impl PdfReportGenerator {
         items.sort_by(|a, b| b.1.total_revenue.cmp(&a.1.total_revenue));
 
         for (key, metrics) in items.iter() {
-            let text = format!("{}: {} streams, ${:.2}", key_extractor(key), metrics.total_streams, metrics.total_revenue);
-            layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 15.0), Mm(y), font);
+            let name = format!("{}", key_extractor(key));
+            let streams = format!("{}", metrics.total_streams);
+            let revenue = format!("${:.2}", metrics.total_revenue);
+
+            layer.use_text(&name, FONT_SIZE_BODY, Mm(MARGIN + 15.0), Mm(y), font);
+            layer.use_text(&streams, FONT_SIZE_BODY, Mm(STREAMS_COLUMN_X + 5.0), Mm(y), font);
+            layer.use_text(&revenue, FONT_SIZE_BODY, Mm(REVENUE_COLUMN_X + 5.0), Mm(y), font);
             y -= 4.0;
         }
         Ok(y)
