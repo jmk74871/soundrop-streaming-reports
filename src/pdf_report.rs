@@ -1,0 +1,282 @@
+use crate::analytics::Analytics;
+use crate::models::*;
+use anyhow::Result;
+use printpdf::*;
+use rust_decimal::Decimal;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::BufWriter;
+
+const FONT_SIZE_TITLE: f32 = 24.0;
+const FONT_SIZE_HEADING: f32 = 16.0;
+const FONT_SIZE_SUBHEADING: f32 = 12.0;
+const FONT_SIZE_BODY: f32 = 10.0;
+const MARGIN: f32 = 50.0;
+
+pub struct PdfReportGenerator {
+    analytics: Analytics,
+}
+
+impl PdfReportGenerator {
+    pub fn new(analytics: Analytics) -> Self {
+        Self { analytics }
+    }
+
+    pub fn generate(&self, output_path: &str) -> Result<()> {
+        let (doc, page1, layer1) = PdfDocument::new("Streaming Revenue Report", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica)?;
+        let font_bold = doc.add_builtin_font(BuiltinFont::HelveticaBold)?;
+
+        let mut current_layer = doc.get_page(page1).get_layer(layer1);
+        let mut y_position = 250.0;
+
+        // Title
+        current_layer.use_text("Streaming Revenue Report", FONT_SIZE_TITLE, Mm(MARGIN), Mm(y_position), &font_bold);
+        y_position -= 15.0;
+
+        // Top 3 by Streams
+        y_position = self.add_section_title(&doc, &mut current_layer, &font_bold, "TOP 3 BY STREAMS", y_position)?;
+
+        // Top Songs by Streams
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "Songs:", y_position)?;
+        let top_songs_streams = self.analytics.top_songs_by_streams(3);
+        y_position = self.add_ranked_items(&doc, &mut current_layer, &font, &font_bold, &top_songs_streams, y_position, |k| &k.title)?;
+
+        // Top Platforms by Streams
+        y_position -= 5.0;
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "Streaming Platforms:", y_position)?;
+        let top_platforms_streams = self.analytics.top_platforms_by_streams(3);
+        y_position = self.add_ranked_items(&doc, &mut current_layer, &font, &font_bold, &top_platforms_streams, y_position, |k| &k.platform)?;
+
+        // Top Countries by Streams
+        y_position -= 5.0;
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "Countries:", y_position)?;
+        let top_countries_streams = self.analytics.top_countries_by_streams(3);
+        y_position = self.add_ranked_items(&doc, &mut current_layer, &font, &font_bold, &top_countries_streams, y_position, |k| &k.country)?;
+
+        // Top 3 by Revenue
+        y_position -= 10.0;
+        y_position = self.add_section_title(&doc, &mut current_layer, &font_bold, "TOP 3 BY REVENUE", y_position)?;
+
+        // Top Songs by Revenue
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "Songs:", y_position)?;
+        let top_songs_revenue = self.analytics.top_songs_by_revenue(3);
+        y_position = self.add_ranked_items(&doc, &mut current_layer, &font, &font_bold, &top_songs_revenue, y_position, |k| &k.title)?;
+
+        // Top Platforms by Revenue
+        y_position -= 5.0;
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "Streaming Platforms:", y_position)?;
+        let top_platforms_revenue = self.analytics.top_platforms_by_revenue(3);
+        y_position = self.add_ranked_items(&doc, &mut current_layer, &font, &font_bold, &top_platforms_revenue, y_position, |k| &k.platform)?;
+
+        // Top Countries by Revenue
+        y_position -= 5.0;
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "Countries:", y_position)?;
+        let top_countries_revenue = self.analytics.top_countries_by_revenue(3);
+        y_position = self.add_ranked_items(&doc, &mut current_layer, &font, &font_bold, &top_countries_revenue, y_position, |k| &k.country)?;
+
+        // Total Revenue Sections
+        y_position -= 10.0;
+        y_position = self.add_section_title(&doc, &mut current_layer, &font_bold, "TOTAL REVENUE", y_position)?;
+
+        // Total Revenue by Song
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "By Song:", y_position)?;
+        let song_totals = self.analytics.by_song();
+        y_position = self.add_totals_table(&doc, &mut current_layer, &font, &font_bold, &song_totals, y_position, |k| &k.title)?;
+
+        // Check if we need a new page
+        if y_position < 50.0 {
+            let (page_idx, layer_idx) = doc.add_page(Mm(210.0), Mm(297.0), "Layer 1");
+            current_layer = doc.get_page(page_idx).get_layer(layer_idx);
+            y_position = 270.0;
+        }
+
+        // Total Revenue by Platform
+        y_position -= 5.0;
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "By Streaming Platform:", y_position)?;
+        let platform_totals = self.analytics.by_platform();
+        y_position = self.add_totals_table(&doc, &mut current_layer, &font, &font_bold, &platform_totals, y_position, |k| &k.platform)?;
+
+        // Total Revenue by Country
+        y_position -= 5.0;
+        y_position = self.add_heading(&doc, &mut current_layer, &font_bold, "By Country:", y_position)?;
+        let country_totals = self.analytics.by_country();
+        let _ = self.add_totals_table(&doc, &mut current_layer, &font, &font_bold, &country_totals, y_position, |k| &k.country)?;
+
+        // Song Details
+        let (page_idx, layer_idx) = doc.add_page(Mm(210.0), Mm(297.0), "Song Details");
+        current_layer = doc.get_page(page_idx).get_layer(layer_idx);
+        y_position = 270.0;
+
+        y_position = self.add_section_title(&doc, &mut current_layer, &font_bold, "SONG DETAILS", y_position)?;
+
+        let songs = self.analytics.get_all_songs();
+        for song in songs.iter().take(5) {  // Limit to avoid too many pages
+            if y_position < 50.0 {
+                let (page_idx, layer_idx) = doc.add_page(Mm(210.0), Mm(297.0), "Song Details");
+                current_layer = doc.get_page(page_idx).get_layer(layer_idx);
+                y_position = 270.0;
+            }
+
+            y_position -= 5.0;
+            y_position = self.add_heading(&doc, &mut current_layer, &font_bold, &format!("Song: {}", song), y_position)?;
+
+            // Revenue by Country for this song
+            let song_country_revenue = self.analytics.song_revenue_by_country(song);
+            y_position = self.add_subheading(&doc, &mut current_layer, &font_bold, "Revenue by Country:", y_position)?;
+            y_position = self.add_revenue_table(&doc, &mut current_layer, &font, &song_country_revenue, y_position, |k| &k.country)?;
+
+            // Revenue by Platform for this song
+            y_position -= 3.0;
+            let song_platform_revenue = self.analytics.song_revenue_by_platform(song);
+            y_position = self.add_subheading(&doc, &mut current_layer, &font_bold, "Revenue by Platform:", y_position)?;
+            y_position = self.add_revenue_table(&doc, &mut current_layer, &font, &song_platform_revenue, y_position, |k| &k.platform)?;
+            y_position -= 8.0;
+        }
+
+        // Country Details
+        let (page_idx, layer_idx) = doc.add_page(Mm(210.0), Mm(297.0), "Country Details");
+        current_layer = doc.get_page(page_idx).get_layer(layer_idx);
+        y_position = 270.0;
+
+        y_position = self.add_section_title(&doc, &mut current_layer, &font_bold, "COUNTRY DETAILS", y_position)?;
+
+        let countries = self.analytics.get_all_countries();
+        for country in countries.iter().take(10) {  // Limit to avoid too many pages
+            if y_position < 50.0 {
+                let (page_idx, layer_idx) = doc.add_page(Mm(210.0), Mm(297.0), "Country Details");
+                current_layer = doc.get_page(page_idx).get_layer(layer_idx);
+                y_position = 270.0;
+            }
+
+            y_position -= 5.0;
+            y_position = self.add_heading(&doc, &mut current_layer, &font_bold, &format!("Country: {}", country), y_position)?;
+
+            let country_platform_revenue = self.analytics.country_revenue_by_platform(country);
+            y_position = self.add_subheading(&doc, &mut current_layer, &font_bold, "Revenue by Platform:", y_position)?;
+            y_position = self.add_revenue_table(&doc, &mut current_layer, &font, &country_platform_revenue, y_position, |k| &k.platform)?;
+            y_position -= 5.0;
+        }
+
+        // Save the document
+        doc.save(&mut BufWriter::new(File::create(output_path)?))?;
+        Ok(())
+    }
+
+    fn add_section_title(
+        &self,
+        _doc: &PdfDocumentReference,
+        layer: &mut PdfLayerReference,
+        font: &IndirectFontRef,
+        text: &str,
+        y: f32,
+    ) -> Result<f32> {
+        layer.use_text(text, FONT_SIZE_HEADING, Mm(MARGIN), Mm(y), font);
+        Ok(y - 8.0)
+    }
+
+    fn add_heading(
+        &self,
+        _doc: &PdfDocumentReference,
+        layer: &mut PdfLayerReference,
+        font: &IndirectFontRef,
+        text: &str,
+        y: f32,
+    ) -> Result<f32> {
+        layer.use_text(text, FONT_SIZE_SUBHEADING, Mm(MARGIN), Mm(y), font);
+        Ok(y - 6.0)
+    }
+
+    fn add_subheading(
+        &self,
+        _doc: &PdfDocumentReference,
+        layer: &mut PdfLayerReference,
+        font: &IndirectFontRef,
+        text: &str,
+        y: f32,
+    ) -> Result<f32> {
+        layer.use_text(text, FONT_SIZE_BODY, Mm(MARGIN + 5.0), Mm(y), font);
+        Ok(y - 5.0)
+    }
+
+    fn add_ranked_items<K, F>(
+        &self,
+        _doc: &PdfDocumentReference,
+        layer: &mut PdfLayerReference,
+        font: &IndirectFontRef,
+        _font_bold: &IndirectFontRef,
+        items: &[RankedItem<K>],
+        mut y: f32,
+        key_extractor: F,
+    ) -> Result<f32>
+    where
+        F: Fn(&K) -> &str,
+    {
+        for (idx, item) in items.iter().enumerate() {
+            let text = format!(
+                "{}. {} - {} streams, ${:.2}",
+                idx + 1,
+                key_extractor(&item.key),
+                item.streams,
+                item.revenue
+            );
+            layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
+            y -= 5.0;
+        }
+        Ok(y)
+    }
+
+    fn add_totals_table<K, F>(
+        &self,
+        _doc: &PdfDocumentReference,
+        layer: &mut PdfLayerReference,
+        font: &IndirectFontRef,
+        _font_bold: &IndirectFontRef,
+        totals: &HashMap<K, StreamMetrics>,
+        mut y: f32,
+        key_extractor: F,
+    ) -> Result<f32>
+    where
+        K: Eq + std::hash::Hash + Clone + Ord,
+        F: Fn(&K) -> &str,
+    {
+        let mut items: Vec<_> = totals.iter().collect();
+        items.sort_by(|a, b| b.1.total_revenue.cmp(&a.1.total_revenue));
+
+        for (key, metrics) in items.iter().take(10) {  // Limit to top 10
+            let text = format!(
+                "{}: {} streams, ${:.2}",
+                key_extractor(key),
+                metrics.total_streams,
+                metrics.total_revenue
+            );
+            layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y), font);
+            y -= 4.0;
+        }
+        Ok(y)
+    }
+
+    fn add_revenue_table<K, F>(
+        &self,
+        _doc: &PdfDocumentReference,
+        layer: &mut PdfLayerReference,
+        font: &IndirectFontRef,
+        revenue_map: &HashMap<K, Decimal>,
+        mut y: f32,
+        key_extractor: F,
+    ) -> Result<f32>
+    where
+        K: Eq + std::hash::Hash + Clone + Ord,
+        F: Fn(&K) -> &str,
+    {
+        let mut items: Vec<_> = revenue_map.iter().collect();
+        items.sort_by(|a, b| b.1.cmp(a.1));
+
+        for (key, revenue) in items.iter().take(10) {  // Limit to top 10
+            let text = format!("{}: ${:.2}", key_extractor(key), revenue);
+            layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 15.0), Mm(y), font);
+            y -= 4.0;
+        }
+        Ok(y)
+    }
+}
