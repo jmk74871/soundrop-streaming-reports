@@ -19,3 +19,6 @@ Thumbs.db
 
 # Example Data
 example-data/
+
+# Generated Reports
+*.pdf
