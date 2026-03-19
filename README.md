@@ -32,7 +32,7 @@ The application analyzes streaming data and generates a PDF report containing:
 
 ## Installation
 
-Ensure you have Rust installed (minimum version 1.72.1).
+Ensure you have Rust installed (version 1.94.0 or later).
 
 ```bash
 cargo build --release

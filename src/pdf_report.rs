@@ -2,7 +2,6 @@ use crate::analytics::Analytics;
 use crate::models::*;
 use anyhow::Result;
 use printpdf::*;
-use rust_decimal::Decimal;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufWriter;
@@ -32,6 +31,25 @@ impl PdfReportGenerator {
 
         // Title
         current_layer.use_text("Streaming Revenue Report", FONT_SIZE_TITLE, Mm(MARGIN), Mm(y_position), &font_bold);
+        y_position -= 15.0;
+
+        // Balance Summary Section
+        y_position = self.add_section_title(&doc, &mut current_layer, &font_bold, "PERIOD SUMMARY", y_position)?;
+
+        let opening_balance = self.analytics.opening_balance();
+        let total_revenue = self.analytics.total_revenue();
+        let closing_balance = self.analytics.closing_balance();
+
+        let opening_text = format!("Opening Balance: ${:.2}", opening_balance);
+        current_layer.use_text(&opening_text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y_position), &font);
+        y_position -= 5.0;
+
+        let revenue_text = format!("Total Revenue This Period: ${:.2}", total_revenue);
+        current_layer.use_text(&revenue_text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y_position), &font_bold);
+        y_position -= 5.0;
+
+        let closing_text = format!("Closing Balance: ${:.2}", closing_balance);
+        current_layer.use_text(&closing_text, FONT_SIZE_BODY, Mm(MARGIN + 10.0), Mm(y_position), &font);
         y_position -= 15.0;
 
         // Top 3 by Streams
@@ -261,7 +279,7 @@ impl PdfReportGenerator {
         _doc: &PdfDocumentReference,
         layer: &mut PdfLayerReference,
         font: &IndirectFontRef,
-        revenue_map: &HashMap<K, Decimal>,
+        revenue_map: &HashMap<K, StreamMetrics>,
         mut y: f32,
         key_extractor: F,
     ) -> Result<f32>
@@ -270,10 +288,10 @@ impl PdfReportGenerator {
         F: Fn(&K) -> &str,
     {
         let mut items: Vec<_> = revenue_map.iter().collect();
-        items.sort_by(|a, b| b.1.cmp(a.1));
+        items.sort_by(|a, b| b.1.total_revenue.cmp(&a.1.total_revenue));
 
-        for (key, revenue) in items.iter().take(10) {  // Limit to top 10
-            let text = format!("{}: ${:.2}", key_extractor(key), revenue);
+        for (key, metrics) in items.iter().take(10) {  // Limit to top 10
+            let text = format!("{}: {} streams, ${:.2}", key_extractor(key), metrics.total_streams, metrics.total_revenue);
             layer.use_text(&text, FONT_SIZE_BODY, Mm(MARGIN + 15.0), Mm(y), font);
             y -= 4.0;
         }

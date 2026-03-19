@@ -1,6 +1,7 @@
 use crate::models::*;
 use rust_decimal::Decimal;
 use std::collections::HashMap;
+use std::str::FromStr;
 
 pub struct Analytics {
     records: Vec<StreamingRecord>,
@@ -148,15 +149,16 @@ impl Analytics {
     }
 
     // Revenue by country for a specific song
-    pub fn song_revenue_by_country(&self, song_title: &str) -> HashMap<CountryKey, Decimal> {
-        let mut map: HashMap<CountryKey, Decimal> = HashMap::new();
+    pub fn song_revenue_by_country(&self, song_title: &str) -> HashMap<CountryKey, StreamMetrics> {
+        let mut map: HashMap<CountryKey, StreamMetrics> = HashMap::new();
 
         for record in &self.records {
             if record.track_title == song_title {
                 let key = CountryKey {
                     country: record.country.clone(),
                 };
-                *map.entry(key).or_insert(Decimal::ZERO) += record.amount_due;
+                let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+                entry.add(record.quantity, record.amount_due);
             }
         }
 
@@ -164,15 +166,16 @@ impl Analytics {
     }
 
     // Revenue by platform for a specific song
-    pub fn song_revenue_by_platform(&self, song_title: &str) -> HashMap<PlatformKey, Decimal> {
-        let mut map: HashMap<PlatformKey, Decimal> = HashMap::new();
+    pub fn song_revenue_by_platform(&self, song_title: &str) -> HashMap<PlatformKey, StreamMetrics> {
+        let mut map: HashMap<PlatformKey, StreamMetrics> = HashMap::new();
 
         for record in &self.records {
             if record.track_title == song_title {
                 let key = PlatformKey {
                     platform: record.service.clone(),
                 };
-                *map.entry(key).or_insert(Decimal::ZERO) += record.amount_due;
+                let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+                entry.add(record.quantity, record.amount_due);
             }
         }
 
@@ -180,15 +183,16 @@ impl Analytics {
     }
 
     // Revenue by platform for a specific country
-    pub fn country_revenue_by_platform(&self, country: &str) -> HashMap<PlatformKey, Decimal> {
-        let mut map: HashMap<PlatformKey, Decimal> = HashMap::new();
+    pub fn country_revenue_by_platform(&self, country: &str) -> HashMap<PlatformKey, StreamMetrics> {
+        let mut map: HashMap<PlatformKey, StreamMetrics> = HashMap::new();
 
         for record in &self.records {
             if record.country == country {
                 let key = PlatformKey {
                     platform: record.service.clone(),
                 };
-                *map.entry(key).or_insert(Decimal::ZERO) += record.amount_due;
+                let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+                entry.add(record.quantity, record.amount_due);
             }
         }
 
@@ -205,6 +209,39 @@ impl Analytics {
         let mut countries: Vec<_> = self.by_country().keys().map(|k| k.country.clone()).collect();
         countries.sort();
         countries
+    }
+
+    pub fn total_revenue(&self) -> Decimal {
+        self.records.iter().map(|r| r.amount_due).sum()
+    }
+
+    pub fn opening_balance(&self) -> Decimal {
+        // Get opening balance from first record that has one
+        self.records.iter()
+            .find_map(|r| {
+                if !r.opening_balance.is_empty() {
+                    Decimal::from_str(&r.opening_balance).ok()
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(Decimal::ZERO)
+    }
+
+    pub fn closing_balance(&self) -> Decimal {
+        // Get closing balance from first record that has one
+        self.records.iter()
+            .find_map(|r| {
+                if !r.closing_balance.is_empty() {
+                    Decimal::from_str(&r.closing_balance).ok()
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_else(|| {
+                // If no closing balance, calculate it as opening + total revenue
+                self.opening_balance() + self.total_revenue()
+            })
     }
 }
 
