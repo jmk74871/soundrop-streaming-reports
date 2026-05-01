@@ -20,7 +20,7 @@ impl Analytics {
             let key = SongKey {
                 title: record.track_title.clone(),
             };
-            let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+            let entry = map.entry(key).or_default();
             entry.add(record.quantity, record.amount_due);
         }
 
@@ -35,7 +35,7 @@ impl Analytics {
             let key = PlatformKey {
                 platform: record.service.clone(),
             };
-            let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+            let entry = map.entry(key).or_default();
             entry.add(record.quantity, record.amount_due);
         }
 
@@ -50,7 +50,7 @@ impl Analytics {
             let key = CountryKey {
                 country: record.country.clone(),
             };
-            let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+            let entry = map.entry(key).or_default();
             entry.add(record.quantity, record.amount_due);
         }
 
@@ -157,7 +157,7 @@ impl Analytics {
                 let key = CountryKey {
                     country: record.country.clone(),
                 };
-                let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+                let entry = map.entry(key).or_default();
                 entry.add(record.quantity, record.amount_due);
             }
         }
@@ -174,7 +174,7 @@ impl Analytics {
                 let key = PlatformKey {
                     platform: record.service.clone(),
                 };
-                let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+                let entry = map.entry(key).or_default();
                 entry.add(record.quantity, record.amount_due);
             }
         }
@@ -191,7 +191,7 @@ impl Analytics {
                 let key = PlatformKey {
                     platform: record.service.clone(),
                 };
-                let entry = map.entry(key).or_insert_with(StreamMetrics::new);
+                let entry = map.entry(key).or_default();
                 entry.add(record.quantity, record.amount_due);
             }
         }

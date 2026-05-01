@@ -143,7 +143,7 @@ mod analytics_tests {
         let analytics = Analytics::new(records);
         let top_songs = analytics.top_songs_by_streams(3);
 
-        assert!(top_songs.len() >= 1);
+        assert!(!top_songs.is_empty());
         assert_eq!(top_songs[0].key.title, "Song B");
         assert_eq!(top_songs[0].streams, 200);
     }
@@ -154,7 +154,7 @@ mod analytics_tests {
         let analytics = Analytics::new(records);
         let top_songs = analytics.top_songs_by_revenue(3);
 
-        assert!(top_songs.len() >= 1);
+        assert!(!top_songs.is_empty());
         assert_eq!(top_songs[0].key.title, "Song B");
     }
 
@@ -164,7 +164,7 @@ mod analytics_tests {
         let analytics = Analytics::new(records);
         let top_platforms = analytics.top_platforms_by_streams(3);
 
-        assert!(top_platforms.len() >= 1);
+        assert!(!top_platforms.is_empty());
         assert_eq!(top_platforms[0].key.platform, "Spotify");
         assert_eq!(top_platforms[0].streams, 300);
     }
@@ -175,7 +175,7 @@ mod analytics_tests {
         let analytics = Analytics::new(records);
         let top_platforms = analytics.top_platforms_by_revenue(3);
 
-        assert!(top_platforms.len() >= 1);
+        assert!(!top_platforms.is_empty());
         assert_eq!(top_platforms[0].key.platform, "Spotify");
     }
 
@@ -185,7 +185,7 @@ mod analytics_tests {
         let analytics = Analytics::new(records);
         let top_countries = analytics.top_countries_by_streams(3);
 
-        assert!(top_countries.len() >= 1);
+        assert!(!top_countries.is_empty());
         assert_eq!(top_countries[0].key.country, "United States");
         assert_eq!(top_countries[0].streams, 250);
     }
@@ -196,7 +196,7 @@ mod analytics_tests {
         let analytics = Analytics::new(records);
         let top_countries = analytics.top_countries_by_revenue(3);
 
-        assert!(top_countries.len() >= 1);
+        assert!(!top_countries.is_empty());
         assert_eq!(top_countries[0].key.country, "United States");
     }
 
