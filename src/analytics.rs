@@ -247,8 +247,135 @@ impl Analytics {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use rust_decimal::Decimal;
+    use std::str::FromStr;
+
+    fn make_record(
+        title: &str,
+        service: &str,
+        country: &str,
+        qty: u32,
+        amount: &str,
+        opening: &str,
+        closing: &str,
+    ) -> StreamingRecord {
+        StreamingRecord {
+            statement_period: "2026-01".to_string(),
+            transaction_month: "2025-10".to_string(),
+            service: service.to_string(),
+            country: country.to_string(),
+            label: "Test Label".to_string(),
+            artist: "Test Artist".to_string(),
+            release_title: "Test Album".to_string(),
+            track_title: title.to_string(),
+            upc: "1234567890123".to_string(),
+            isrc: "TEST1234567".to_string(),
+            release_catalog_id: "CAT123".to_string(),
+            track_catalog_id: "TRK123".to_string(),
+            channel: "".to_string(),
+            format: "Track".to_string(),
+            quantity: qty,
+            gross_revenue: Decimal::from_str(amount).unwrap(),
+            mechanical_royalties_deducted: Decimal::ZERO,
+            contract_id: "140415".to_string(),
+            net_revenue: Decimal::from_str(amount).unwrap(),
+            your_share_pct: Decimal::from_str("100").unwrap(),
+            amount_due: Decimal::from_str(amount).unwrap(),
+            statement_total: "".to_string(),
+            opening_balance: opening.to_string(),
+            closing_balance: closing.to_string(),
+        }
+    }
+
     #[test]
     fn test_analytics_aggregation() {
-        // Will be tested with generated test data
+        let records = vec![
+            make_record("Song A", "Spotify", "Germany", 100, "0.425", "", ""),
+            make_record("Song B", "Spotify", "United States", 200, "0.85", "", ""),
+        ];
+        let analytics = Analytics::new(records);
+        let by_song = analytics.by_song();
+        assert_eq!(by_song.len(), 2);
+        assert_eq!(analytics.total_revenue(), Decimal::from_str("1.275").unwrap());
+    }
+
+    #[test]
+    fn test_analytics_empty() {
+        let analytics = Analytics::new(vec![]);
+        assert_eq!(analytics.by_song().len(), 0);
+        assert_eq!(analytics.by_platform().len(), 0);
+        assert_eq!(analytics.by_country().len(), 0);
+        assert_eq!(analytics.total_revenue(), Decimal::ZERO);
+        assert_eq!(analytics.opening_balance(), Decimal::ZERO);
+        assert_eq!(analytics.closing_balance(), Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_opening_balance_from_record() {
+        let records = vec![
+            make_record("Song A", "Spotify", "Germany", 100, "0.425", "10.00", ""),
+        ];
+        let analytics = Analytics::new(records);
+        assert_eq!(analytics.opening_balance(), Decimal::from_str("10.00").unwrap());
+        assert_eq!(analytics.closing_balance(), Decimal::from_str("10.425").unwrap());
+    }
+
+    #[test]
+    fn test_closing_balance_from_record() {
+        let records = vec![
+            make_record("Song A", "Spotify", "Germany", 100, "0.425", "", "99.99"),
+        ];
+        let analytics = Analytics::new(records);
+        assert_eq!(analytics.opening_balance(), Decimal::ZERO);
+        assert_eq!(analytics.closing_balance(), Decimal::from_str("99.99").unwrap());
+    }
+
+    #[test]
+    fn test_top_songs_by_streams_tiebreaker() {
+        // Two songs with same streams — revenue should break the tie
+        let records = vec![
+            make_record("Low Rev", "Spotify", "Germany", 100, "0.10", "", ""),
+            make_record("High Rev", "Spotify", "Germany", 100, "0.50", "", ""),
+        ];
+        let analytics = Analytics::new(records);
+        let top = analytics.top_songs_by_streams(1);
+        assert_eq!(top[0].key.title, "High Rev");
+    }
+
+    #[test]
+    fn test_top_songs_by_revenue_tiebreaker() {
+        // Two songs with same revenue — streams should break the tie
+        let records = vec![
+            make_record("Low Streams", "Spotify", "Germany", 50, "0.50", "", ""),
+            make_record("High Streams", "Spotify", "Germany", 200, "0.50", "", ""),
+        ];
+        let analytics = Analytics::new(records);
+        let top = analytics.top_songs_by_revenue(1);
+        assert_eq!(top[0].key.title, "High Streams");
+    }
+
+    #[test]
+    fn test_song_revenue_by_country() {
+        let records = vec![
+            make_record("Song A", "Spotify", "Germany", 100, "0.425", "", ""),
+            make_record("Song A", "Apple Music", "United States", 50, "0.255", "", ""),
+            make_record("Song A", "Spotify", "France", 30, "0.15", "", ""),
+        ];
+        let analytics = Analytics::new(records);
+        let by_country = analytics.song_revenue_by_country("Song A");
+        assert_eq!(by_country.len(), 3);
+    }
+
+    #[test]
+    fn test_get_all_songs_sorted() {
+        let records = vec![
+            make_record("Zebra", "Spotify", "Germany", 100, "0.425", "", ""),
+            make_record("Apple", "Spotify", "Germany", 100, "0.425", "", ""),
+            make_record("Mango", "Spotify", "Germany", 100, "0.425", "", ""),
+        ];
+        let analytics = Analytics::new(records);
+        let songs = analytics.get_all_songs();
+        assert_eq!(songs, vec!["Apple", "Mango", "Zebra"]);
     }
 }

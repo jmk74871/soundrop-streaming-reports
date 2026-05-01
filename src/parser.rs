@@ -36,8 +36,46 @@ pub fn parse_multiple_files<P: AsRef<Path>>(paths: &[P]) -> Result<Vec<Streaming
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn test_parse_csv_file() {
-        // This will be tested with actual example data
+    fn test_parse_csv_file_valid() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/minimal.csv");
+        let records = parse_csv_file(path).unwrap();
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0].track_title, "Song A");
+        assert_eq!(records[0].quantity, 100);
+        assert_eq!(records[1].track_title, "Song B");
+        assert_eq!(records[2].service, "Apple Music");
+    }
+
+    #[test]
+    fn test_parse_csv_file_empty() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/empty.csv");
+        let records = parse_csv_file(path).unwrap();
+        assert!(records.is_empty());
+    }
+
+    #[test]
+    fn test_parse_csv_file_missing() {
+        let result = parse_csv_file("/nonexistent/path/that/does/not/exist.csv");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_multiple_files() {
+        let path1 = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/minimal.csv");
+        let path2 = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/empty.csv");
+        let records = parse_multiple_files(&[path1, path2]).unwrap();
+        assert_eq!(records.len(), 3);
+    }
+
+    #[test]
+    fn test_parse_csv_unicode_titles() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/unicode_titles.csv");
+        let records = parse_csv_file(path).unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].track_title, "Été");
+        assert_eq!(records[1].track_title, "日本語");
     }
 }
