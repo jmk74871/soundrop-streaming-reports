@@ -361,3 +361,134 @@ impl PdfReportGenerator {
         Ok(y)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::analytics::Analytics;
+    use crate::models::StreamingRecord;
+    use rust_decimal::Decimal;
+    use std::str::FromStr;
+
+    fn dummy_record(title: &str, service: &str, country: &str, qty: u32, amount: &str) -> StreamingRecord {
+        StreamingRecord {
+            statement_period: "2026-01".to_string(),
+            transaction_month: "2025-10".to_string(),
+            service: service.to_string(),
+            country: country.to_string(),
+            label: "Test Label".to_string(),
+            artist: "Test Artist".to_string(),
+            release_title: "Test Album".to_string(),
+            track_title: title.to_string(),
+            upc: "1234567890123".to_string(),
+            isrc: "TEST1234567".to_string(),
+            release_catalog_id: "CAT123".to_string(),
+            track_catalog_id: "TRK123".to_string(),
+            channel: "".to_string(),
+            format: "Track".to_string(),
+            quantity: qty,
+            gross_revenue: Decimal::from_str(amount).unwrap(),
+            mechanical_royalties_deducted: Decimal::ZERO,
+            contract_id: "140415".to_string(),
+            net_revenue: Decimal::from_str(amount).unwrap(),
+            your_share_pct: Decimal::from_str("100").unwrap(),
+            amount_due: Decimal::from_str(amount).unwrap(),
+            statement_total: "".to_string(),
+            opening_balance: "".to_string(),
+            closing_balance: "".to_string(),
+        }
+    }
+
+    fn dummy_analytics() -> Analytics {
+        Analytics::new(vec![
+            dummy_record("Song A", "Spotify", "Germany", 100, "0.425"),
+            dummy_record("Song B", "Spotify", "United States", 200, "0.85"),
+            dummy_record("Song A", "Apple Music", "United States", 50, "0.255"),
+        ])
+    }
+
+    #[test]
+    fn test_add_section_title_reduces_y() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let (doc, page, layer_idx) = PdfDocument::new("Test", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+        let mut layer = doc.get_page(page).get_layer(layer_idx);
+        let result = generator.add_section_title(&doc, &mut layer, &font, "Test Title", 100.0).unwrap();
+        assert_eq!(result, 92.0);
+    }
+
+    #[test]
+    fn test_add_heading_reduces_y() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let (doc, page, layer_idx) = PdfDocument::new("Test", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+        let mut layer = doc.get_page(page).get_layer(layer_idx);
+        let result = generator.add_heading(&doc, &mut layer, &font, "Test Heading", 100.0).unwrap();
+        assert_eq!(result, 94.0);
+    }
+
+    #[test]
+    fn test_add_subheading_reduces_y() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let (doc, page, layer_idx) = PdfDocument::new("Test", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+        let mut layer = doc.get_page(page).get_layer(layer_idx);
+        let result = generator.add_subheading(&doc, &mut layer, &font, "Test Subheading", 100.0).unwrap();
+        assert_eq!(result, 95.0);
+    }
+
+    #[test]
+    fn test_add_ranked_items_reduces_y_by_5_per_item() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let (doc, page, layer_idx) = PdfDocument::new("Test", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+        let font_bold = doc.add_builtin_font(BuiltinFont::HelveticaBold).unwrap();
+        let mut layer = doc.get_page(page).get_layer(layer_idx);
+
+        let items = vec![
+            RankedItem { key: SongKey { title: "Song A".to_string() }, streams: 100, revenue: Decimal::from_str("0.425").unwrap() },
+            RankedItem { key: SongKey { title: "Song B".to_string() }, streams: 200, revenue: Decimal::from_str("0.85").unwrap() },
+        ];
+        let result = generator.add_ranked_items(&doc, &mut layer, &font, &font_bold, &items, 100.0, |k| &k.title).unwrap();
+        assert_eq!(result, 90.0); // 100 - 2 * 5
+    }
+
+    #[test]
+    fn test_add_totals_table_sorts_by_revenue_desc() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let (doc, page, layer_idx) = PdfDocument::new("Test", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+        let font_bold = doc.add_builtin_font(BuiltinFont::HelveticaBold).unwrap();
+        let mut layer = doc.get_page(page).get_layer(layer_idx);
+
+        let mut totals = HashMap::new();
+        totals.insert(SongKey { title: "Low".to_string() }, StreamMetrics { total_streams: 10, total_revenue: Decimal::from_str("0.10").unwrap() });
+        totals.insert(SongKey { title: "High".to_string() }, StreamMetrics { total_streams: 100, total_revenue: Decimal::from_str("1.00").unwrap() });
+
+        let result = generator.add_totals_table(&doc, &mut layer, &font, &font_bold, &totals, 100.0, |k| &k.title).unwrap();
+        assert_eq!(result, 92.0); // 100 - 2 * 4
+    }
+
+    #[test]
+    fn test_add_revenue_table_indents_correctly() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let (doc, page, layer_idx) = PdfDocument::new("Test", Mm(210.0), Mm(297.0), "Layer 1");
+        let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+        let mut layer = doc.get_page(page).get_layer(layer_idx);
+
+        let mut revenue_map = HashMap::new();
+        revenue_map.insert(CountryKey { country: "Germany".to_string() }, StreamMetrics { total_streams: 100, total_revenue: Decimal::from_str("0.425").unwrap() });
+
+        let result = generator.add_revenue_table(&doc, &mut layer, &font, &revenue_map, 100.0, |k| &k.country).unwrap();
+        assert_eq!(result, 96.0); // 100 - 1 * 4
+    }
+
+    #[test]
+    fn test_generate_does_not_panic() {
+        let generator = PdfReportGenerator::new(dummy_analytics());
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("test.pdf");
+        generator.generate(path.to_str().unwrap()).unwrap();
+        assert!(path.exists());
+    }
+}
