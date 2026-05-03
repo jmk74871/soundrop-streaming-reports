@@ -94,7 +94,6 @@ src/
 ├── parser.rs           # CSV parsing logic
 ├── analytics.rs        # Data aggregation and analytics
 ├── pdf_report.rs       # PDF generation
-└── test_data_generator.rs  # Test data generation
 
 tests/
 └── integration_tests.rs    # Integration tests

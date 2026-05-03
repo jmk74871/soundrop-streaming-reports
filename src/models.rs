@@ -101,6 +101,12 @@ impl StreamMetrics {
     }
 }
 
+impl Default for StreamMetrics {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RankedItem<K> {
     pub key: K,
